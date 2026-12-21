@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LENS3D — Interactive Eyewear Configurator</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            studio: {
+              bg: '#11161C',
+              panel: '#1C242E',
+              border: 'rgba(138, 164, 189, 0.16)',
+              amber: '#B8864B',
+              ice: '#8AA4BD',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background-color: #11161C;
+      color: #E6EDF3;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle radial studio glow behind the 3D stage */
+    .stage-bg {
+      background:
+        radial-gradient(circle at 50% 42%, rgba(138, 164, 189, 0.12) 0%, rgba(28, 36, 46, 0.35) 35%, rgba(17, 22, 28, 0.98) 78%),
+        #11161C;
+      transition: background 0.25s ease;
+    }
+    .stage-bg.stage-white {
+      background:
+        radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 60%, #e2e8f0 100%),
+        #f5f7fa;
+    }
+
+    /* Custom hairline range sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(138, 164, 189, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #E6EDF3;
+      border: 2px solid #8AA4BD;
+      box-shadow: 0 0 8px rgba(138, 164, 189, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      border-color: #B8864B;
+    }
+    input[type="range"].studio-slider.amber::-webkit-slider-thumb {
+      border-color: #B8864B;
+      box-shadow: 0 0 8px rgba(184, 134, 75, 0.55);
+    }
+
+    /* Translucent studio panels */
+    .studio-panel {
+      background: rgba(28, 36, 46, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(138, 164, 189, 0.16);
+    }
+
+    /* Compact scrollbar styling */
+    .studio-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(138, 164, 189, 0.24);
+      border-radius: 9999px;
+    }
+
+    /* Toggle switch */
+    .toggle-track {
+      width: 38px;
+      height: 20px;
+      border-radius: 9999px;
+      background: rgba(138, 164, 189, 0.2);
+      border: 1px solid rgba(138, 164, 189, 0.25);
+      position: relative;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-track.active {
+      background: rgba(184, 134, 75, 0.35);
+      border-color: #B8864B;
+    }
+    .toggle-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #CBD5E1;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+    .toggle-track.active .toggle-thumb {
+      transform: translateX(18px);
+      background: #F5D7A8;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-[#11161C] text-[#E6EDF3] select-none">
+
+  <!-- Top Navigation Bar -->
+  <header class="h-14 shrink-0 px-4 md:px-6 flex items-center justify-between border-b border-[rgba(138,164,189,0.16)] bg-[#141A22]/90 backdrop-blur-md z-20">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2">
+        <svg class="w-7 h-7 text-[#8AA4BD] shrink-0" viewBox="0 0 36 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1.5" y="3" width="13" height="12" rx="3.5" />
+          <rect x="21.5" y="3" width="13" height="12" rx="3.5" />
+          <path d="M14.5 7.5 C16.5 6, 19.5 6, 21.5 7.5" />
+        </svg>
+        <span class="font-semibold tracking-wider text-sm md:text-base text-white">LENS<span class="text-[#B8864B]">3D</span></span>
+      </div>
+      <div class="h-5 w-px bg-[rgba(138,164,189,0.2)] hidden sm:block"></div>
+      <div class="hidden sm:flex flex-col leading-tight truncate">
+        <span class="text-xs font-medium text-slate-200 truncate">Interactive Eyewear Configurator</span>
+        <span class="text-[10px] text-[#8AA4BD]/80">15 Frames &bull; 20 Colors &bull; 38 GKB Prime Lens Tints</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btn-reset" class="px-3 py-1.5 rounded-lg text-xs font-medium studio-panel hover:bg-[#25303D] text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-[#8AA4BD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        <span>Reset View</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row relative stage-bg overflow-y-auto lg:overflow-hidden">
+
+    <!-- Left Panel: Frame Settings -->
+    <aside class="w-full lg:w-76 xl:w-80 shrink-0 p-3 lg:p-4 flex flex-col gap-3 z-10 order-2 lg:order-1 lg:overflow-y-auto studio-scroll">
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-4 shadow-xl">
+        <div class="flex items-center justify-between border-b border-[rgba(138,164,189,0.14)] pb-2.5">
+          <h2 class="text-[11px] font-semibold tracking-widest uppercase text-[#8AA4BD]">Frame Settings</h2>
+          <span class="text-[10px] font-mono text-[#B8864B]" id="frame-badge">Square</span>
+        </div>
+
+        <!-- 15 Frame Silhouettes -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[11px] font-medium text-slate-400">Frame Silhouette (15 Shapes)</label>
+          <div class="grid grid-cols-3 gap-1.5 max-h-52 overflow-y-auto studio-scroll pr-0.5" id="frame-style-group">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Frame Transparency Slider -->
+        <div class="flex flex-col gap-2 pt-2 border-t border-[rgba(138,164,189,0.14)]">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-300 font-medium">Frame Transparency</span>
+            <span class="font-mono text-[#8AA4BD] font-semibold" id="transparency-value">68%</span>
+          </div>
+          <input id="slider-transparency" type="range" min="0" max="95" step="1" value="68" class="studio-slider" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>Solid (0%)</span>
+            <span>Crystal (95%)</span>
+          </div>
+        </div>
+
+        <!-- 20 Frame Colors -->
+        <div class="flex flex-col gap-2 pt-2 border-t border-[rgba(138,164,189,0.14)]">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-medium text-slate-400">Frame Color (20 Presets)</label>
+            <span class="text-[10px] text-[#B8864B] font-medium truncate max-w-[110px]" id="color-name-badge">Transparent</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto studio-scroll pr-0.5" id="frame-preset-list">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Frame Color Intensity Slider -->
+          <div class="flex flex-col gap-1.5 pt-2.5 mt-1 border-t border-[rgba(138,164,189,0.1)]">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-300 font-medium">Frame Color Intensity</span>
+              <span class="font-mono text-[#B8864B] font-semibold" id="frame-intensity-value">100%</span>
+            </div>
+            <input id="slider-frame-intensity" type="range" min="10" max="100" step="1" value="100" class="studio-slider amber" />
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>Light (10%)</span>
+              <span>Deep (100%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rotation Sliders -->
+        <div class="flex flex-col gap-3 pt-2 border-t border-[rgba(138,164,189,0.14)]">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-medium text-[#8AA4BD] uppercase tracking-wider">Rotation</label>
+            <span class="text-[10px] font-mono text-slate-400" id="angle-readout-side">32° / 14°</span>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[11px] text-slate-300">
+              <span>Horizontal Rotation</span>
+              <span class="font-mono text-[#8AA4BD]" id="yaw-value">32°</span>
+            </div>
+            <input id="slider-yaw" type="range" min="-180" max="180" step="1" value="32" class="studio-slider" />
+            <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+              <span>-180°</span>
+              <span>+180°</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[11px] text-slate-300">
+              <span>Vertical Tilt</span>
+              <span class="font-mono text-[#8AA4BD]" id="pitch-value">14°</span>
+            </div>
+            <input id="slider-pitch" type="range" min="-45" max="65" step="1" value="14" class="studio-slider" />
+            <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+              <span>-45°</span>
+              <span>+65°</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center 3D Viewport -->
+    <section id="viewport-section" class="relative flex-1 min-h-[380px] lg:min-h-0 flex flex-col order-1 lg:order-2 stage-bg">
+
+      <!-- Quick Camera Views Bar + Background Switcher -->
+      <div class="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 p-1 rounded-xl studio-panel shadow-lg max-w-[96%] overflow-x-auto">
+        <button data-view="front" class="view-btn whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/5">
+          Front
+        </button>
+        <button data-view="threequarter" class="view-btn whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer bg-[#8AA4BD]/20 text-white border border-[#8AA4BD]/40">
+          3/4
+        </button>
+        <button data-view="side" class="view-btn whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/5">
+          Side
+        </button>
+        <button data-view="top" class="view-btn whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/5">
+          Top
+        </button>
+        <div class="w-px h-4 bg-[rgba(138,164,189,0.25)] mx-0.5"></div>
+        <button id="btn-autospin" class="whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-500 transition" id="spin-dot"></span>
+          360° Auto-Spin
+        </button>
+        <div class="w-px h-4 bg-[rgba(138,164,189,0.25)] mx-0.5"></div>
+        <!-- Background Switcher (Black / White Studio) -->
+        <div class="flex items-center gap-0.5 bg-[#11161C]/60 rounded-lg p-0.5 border border-[rgba(138,164,189,0.16)]">
+          <button id="btn-bg-dark" type="button" title="Black Studio Background" class="px-2 py-1 rounded-md text-[10px] font-semibold transition cursor-pointer bg-[#8AA4BD]/25 text-white border border-[#8AA4BD]/40">
+            Black
+          </button>
+          <button id="btn-bg-light" type="button" title="White Studio Background" class="px-2 py-1 rounded-md text-[10px] font-semibold transition cursor-pointer text-slate-400 hover:text-white border border-transparent">
+            White
+          </button>
+        </div>
+      </div>
+
+      <!-- Subtle Top Angle HUD -->
+      <div id="hud-container" class="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 text-[10px] tracking-widest uppercase text-[#8AA4BD]/80 font-medium">
+        <span>&larr; Rotate Left</span>
+        <span class="px-2 py-0.5 rounded bg-[#11161C]/70 border border-[rgba(138,164,189,0.18)] text-slate-200 font-mono" id="hud-angle">ANGLE: 32°</span>
+        <span>Rotate Right &rarr;</span>
+      </div>
+
+      <!-- Three.js Canvas Container -->
+      <div id="canvas-container" class="flex-1 w-full h-full cursor-grab active:cursor-grabbing relative"></div>
+
+      <!-- Bottom Status Pill -->
+      <div class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-3 px-3.5 py-1.5 rounded-full studio-panel text-[10px] text-slate-300">
+        <span class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          Drag to orbit &bull; Scroll to zoom
+        </span>
+        <span class="text-[#8AA4BD]/40">|</span>
+        <span id="status-summary" class="text-[#8AA4BD]">Transparent &bull; ET12 &middot; Sunny Green (G15)</span>
+      </div>
+    </section>
+
+    <!-- Right Panel: GKB Prime Lens Tinting Colour Chart (Solid Colors Only) -->
+    <aside class="w-full lg:w-80 xl:w-84 shrink-0 p-3 lg:p-4 flex flex-col gap-3 z-10 order-3 lg:overflow-y-auto studio-scroll">
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3.5 shadow-xl">
+        <div class="flex items-center justify-between border-b border-[rgba(138,164,189,0.14)] pb-2.5">
+          <h2 class="text-[11px] font-semibold tracking-widest uppercase text-[#8AA4BD]">GKB Prime Lens Tints</h2>
+          <span class="text-[10px] font-mono text-slate-400">38 Options</span>
+        </div>
+
+        <!-- Active Selection Badge -->
+        <div class="px-2.5 py-2 rounded-lg bg-[#11161C]/75 border border-[#B8864B]/35 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-medium text-[#F5D7A8] truncate" id="active-lens-badge">ET12 &middot; Sunny Green (G15)</span>
+          <span id="active-lens-dot" class="w-4 h-4 rounded-full shrink-0 border border-white/30"></span>
+        </div>
+
+        <!-- Category Tabs -->
+        <div class="flex items-center gap-1 overflow-x-auto studio-scroll pb-1" id="lens-category-tabs">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Solid Lens Swatch List -->
+        <div class="flex flex-col gap-1.5 max-h-72 overflow-y-auto studio-scroll pr-0.5" id="lens-swatch-list">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Toggles -->
+        <div class="flex flex-col gap-3 pt-2 border-t border-[rgba(138,164,189,0.14)]">
+          <!-- Polarized / Mirror Sheen -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-col">
+              <span class="text-xs font-medium text-slate-200">Polarized / Mirror Sheen</span>
+              <span class="text-[10px] text-slate-400">Crisp reflective lens gloss</span>
+            </div>
+            <button id="toggle-mirror" type="button" class="toggle-track" aria-pressed="false" aria-label="Toggle Polarized Mirror Sheen">
+              <div class="toggle-thumb"></div>
+            </button>
+          </div>
+
+          <!-- UV400 Static Spec -->
+          <div class="flex items-center justify-between pt-2 border-t border-[rgba(138,164,189,0.12)] text-xs">
+            <span class="text-slate-400">UV400 Protection</span>
+            <span class="font-semibold text-[#8AA4BD]">100% UVA / UVB</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    /* =========================================================================
+       Configuration Data: 15 Frame Shapes, 20 Colors, 38 GKB Prime Lens Tints
+       ========================================================================= */
+    const FRAME_SHAPES = [
+      { id: 'square', name: 'Square', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="14" height="12" rx="2.5"/><rect x="24" y="2" width="14" height="12" rx="2.5"/><path d="M16 5.5 Q20 4 24 5.5"/></svg>' },
+      { id: 'rectangle', name: 'Rectangle', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3.5" width="14.5" height="9" rx="1.8"/><rect x="23.5" y="3.5" width="14.5" height="9" rx="1.8"/><path d="M16.5 6 Q20 4.5 23.5 6"/></svg>' },
+      { id: 'phantos', name: 'Phantos', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5 C3 2.5, 16 2.5, 16 4.5 C16 11, 13.5 14, 9.5 14 C5.5 14, 3 11, 3 4.5 Z"/><path d="M24 4.5 C24 2.5, 37 2.5, 37 4.5 C37 11, 34.5 14, 30.5 14 C26.5 14, 24 11, 24 4.5 Z"/><path d="M16 5.5 Q20 4 24 5.5"/></svg>' },
+      { id: 'irregular', name: 'Irregular', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="3,5 9,2 15,3.5 16,10 11,14 4.5,12.5"/><polygon points="37,5 31,2 25,3.5 24,10 29,14 35.5,12.5"/><path d="M15.5 6 Q20 4.5 24.5 6"/></svg>' },
+      { id: 'pilot', name: 'Pilot', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 5.5 C2.5 2.5, 16 2.5, 16 5.5 C16 11, 12.5 13.5, 8.5 13.5 C4.5 13.5, 2.5 10.5, 2.5 5.5 Z"/><path d="M37.5 5.5 C37.5 2.5, 24 2.5, 24 5.5 C24 11, 27.5 13.5, 31.5 13.5 C35.5 13.5, 37.5 10.5, 37.5 5.5 Z"/><path d="M15 4 L25 4 M16 6.5 Q20 5 24 6.5"/></svg>' },
+      { id: 'round', name: 'Round', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="8" r="6"/><circle cx="30" cy="8" r="6"/><path d="M16 7 Q20 5 24 7"/></svg>' },
+      { id: 'pillow', name: 'Pillow', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="2.5" width="14" height="11" rx="4.5"/><rect x="23.5" y="2.5" width="14" height="11" rx="4.5"/><path d="M16.5 6.5 Q20 5 23.5 6.5"/></svg>' },
+      { id: 'oval', name: 'Oval', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="9.5" cy="8" rx="7" ry="4.8"/><ellipse cx="30.5" cy="8" rx="7" ry="4.8"/><path d="M16.5 7 Q20 5.5 23.5 7"/></svg>' },
+      { id: 'cateye', name: 'Cat Eye', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1.5 2.5 L15.5 5.5 C16.5 11.5, 13.5 13.5, 9 13.5 C4.5 13.5, 2 9.5, 1.5 2.5 Z"/><path d="M38.5 2.5 L24.5 5.5 C23.5 11.5, 26.5 13.5, 31 13.5 C35.5 13.5, 38 9.5, 38.5 2.5 Z"/><path d="M15.5 6.5 Q20 5 24.5 6.5"/></svg>' },
+      { id: 'butterfly', name: 'Butterfly', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1.5 2 L16 5.5 C16.5 12, 13 14, 8 13.5 C3 13, 1 8, 1.5 2 Z"/><path d="M38.5 2 L24 5.5 C23.5 12, 27 14, 32 13.5 C37 13, 39 8, 38.5 2 Z"/><path d="M16 6.5 Q20 5 24 6.5"/></svg>' },
+      { id: 'aviator', name: 'Aviator', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 5 C2.5 2.5, 16.5 2.5, 16.5 5.5 C16.5 11.5, 13 14.5, 8.5 14.5 C4 14.5, 2.5 10, 2.5 5 Z"/><path d="M37.5 5 C37.5 2.5, 23.5 2.5, 23.5 5.5 C23.5 11.5, 27 14.5, 31.5 14.5 C36 14.5, 37.5 10, 37.5 5 Z"/><path d="M14.5 3.2 L25.5 3.2 M16.5 6 Q20 4.5 23.5 6"/></svg>' },
+      { id: 'clubmaster', name: 'Clubmaster', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3.5 L16.5 3.5" stroke-width="3"/><path d="M23.5 3.5 L38 3.5" stroke-width="3"/><path d="M3 4.5 C3 11, 5 13.5, 9.5 13.5 C14 13.5, 16 11, 16 4.5" stroke-width="1.2"/><path d="M24 4.5 C24 11, 26 13.5, 30.5 13.5 C35 13.5, 37 11, 37 4.5" stroke-width="1.2"/><path d="M16 5.5 Q20 4 24 5.5"/></svg>' },
+      { id: 'nerdy', name: 'Nerdy', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="2" y="2.5" width="14" height="11" rx="2"/><rect x="24" y="2.5" width="14" height="11" rx="2"/><path d="M16 5.5 L24 5.5"/></svg>' },
+      { id: 'geometric', name: 'Geometric', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6,2.5 13,2.5 16.5,6 16.5,10 13,13.5 6,13.5 2.5,10 2.5,6"/><polygon points="27,2.5 34,2.5 37.5,6 37.5,10 34,13.5 27,13.5 23.5,10 23.5,6"/><path d="M16.5 6.5 Q20 5 23.5 6.5"/></svg>' },
+      { id: 'oversized', name: 'Oversized', svg: '<svg viewBox="0 0 40 16" class="w-8 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1.5" y="1" width="15.5" height="14" rx="4"/><rect x="23" y="1" width="15.5" height="14" rx="4"/><path d="M17 5 Q20 3.5 23 5"/></svg>' }
+    ];
+
+    const FRAME_PRESETS = [
+      { id: 'beige', name: 'Beige', swatchStyle: '#D9C7A7', color: 0xD9C7A7, roughness: 0.25, metalness: 0.05, clearcoat: 0.7, defaultTransparency: 0, useTortoise: false },
+      { id: 'black', name: 'Black', swatchStyle: '#1A1A1D', color: 0x1A1A1D, roughness: 0.28, metalness: 0.08, clearcoat: 0.6, defaultTransparency: 0, useTortoise: false },
+      { id: 'blue', name: 'Blue', swatchStyle: '#2563EB', color: 0x2563EB, roughness: 0.18, metalness: 0.06, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'brown', name: 'Brown', swatchStyle: '#5C3A21', color: 0x5C3A21, roughness: 0.22, metalness: 0.05, clearcoat: 0.8, defaultTransparency: 0, useTortoise: false },
+      { id: 'burgundy', name: 'Burgundy', swatchStyle: '#6D1B2D', color: 0x6D1B2D, roughness: 0.2, metalness: 0.06, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'copper', name: 'Copper', swatchStyle: 'linear-gradient(135deg, #D99559, #B87333, #7D4A1D)', color: 0xB87333, roughness: 0.24, metalness: 0.88, clearcoat: 0.4, defaultTransparency: 0, useTortoise: false },
+      { id: 'gold', name: 'Gold', swatchStyle: 'linear-gradient(135deg, #F5DF89, #D4AF37, #967617)', color: 0xD4AF37, roughness: 0.2, metalness: 0.94, clearcoat: 0.5, defaultTransparency: 0, useTortoise: false },
+      { id: 'green', name: 'Green', swatchStyle: '#1E5631', color: 0x1E5631, roughness: 0.2, metalness: 0.05, clearcoat: 0.8, defaultTransparency: 0, useTortoise: false },
+      { id: 'grey', name: 'Grey', swatchStyle: '#6B7280', color: 0x6B7280, roughness: 0.26, metalness: 0.08, clearcoat: 0.65, defaultTransparency: 0, useTortoise: false },
+      { id: 'maroon', name: 'Maroon', swatchStyle: '#5A0F1A', color: 0x5A0F1A, roughness: 0.22, metalness: 0.05, clearcoat: 0.8, defaultTransparency: 0, useTortoise: false },
+      { id: 'orange', name: 'Orange', swatchStyle: '#EA580C', color: 0xEA580C, roughness: 0.2, metalness: 0.05, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'pink', name: 'Pink', swatchStyle: '#EC4899', color: 0xEC4899, roughness: 0.18, metalness: 0.05, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'purple', name: 'Purple', swatchStyle: '#7C3AED', color: 0x7C3AED, roughness: 0.18, metalness: 0.06, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'red', name: 'Red', swatchStyle: '#C81E1E', color: 0xC81E1E, roughness: 0.18, metalness: 0.06, clearcoat: 0.88, defaultTransparency: 0, useTortoise: false },
+      { id: 'silver', name: 'Silver', swatchStyle: 'linear-gradient(135deg, #F1F5F9, #C0C6CE, #7C8594)', color: 0xC0C6CE, roughness: 0.18, metalness: 0.95, clearcoat: 0.5, defaultTransparency: 0, useTortoise: false },
+      { id: 'tortoise', name: 'Tortoise', swatchStyle: 'radial-gradient(circle at 30% 30%, #a96d34, #5c3214 55%, #2a1407 100%)', color: 0x6b3b18, roughness: 0.18, metalness: 0.05, clearcoat: 0.85, defaultTransparency: 8, useTortoise: true },
+      { id: 'violet', name: 'Violet', swatchStyle: '#6D28D9', color: 0x6D28D9, roughness: 0.18, metalness: 0.06, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'white', name: 'White', swatchStyle: '#F3F4F6', color: 0xF3F4F6, roughness: 0.22, metalness: 0.04, clearcoat: 0.8, defaultTransparency: 0, useTortoise: false },
+      { id: 'yellow', name: 'Yellow', swatchStyle: '#EAB308', color: 0xEAB308, roughness: 0.2, metalness: 0.05, clearcoat: 0.85, defaultTransparency: 0, useTortoise: false },
+      { id: 'transparent', name: 'Transparent', swatchStyle: 'linear-gradient(135deg, #f8fafc 0%, #94a3b8 45%, #e2e8f0 100%)', color: 0xdce7f2, roughness: 0.08, metalness: 0.08, clearcoat: 1.0, defaultTransparency: 68, useTortoise: false }
+    ];
+
+    const LENS_CATEGORIES = ['Blue', 'Green', 'Pink', 'Brown', 'Orange', 'Grey'];
+
+    // Full GKB Prime Tinting Colour Chart (38 options: Solid + Gradal variants ET1–ET44)
+    const GKB_LENS_TINTS = [
+      // Blue (7)
+      { code: 'ET1', category: 'Blue', name: 'City Blue', hex: '#2C355D', gradal: false },
+      { code: 'ET2', category: 'Blue', name: 'Gradal City Blue', hex: '#2C355D', gradal: true },
+      { code: 'ET3', category: 'Blue', name: 'Light City Blue', hex: '#44517A', gradal: false },
+      { code: 'ET4', category: 'Blue', name: 'Sun Blue', hex: '#26346E', gradal: false },
+      { code: 'ET5', category: 'Blue', name: 'Gradal Sun Blue', hex: '#26346E', gradal: true },
+      { code: 'ET6', category: 'Blue', name: 'Alpha Blue', hex: '#63A6D9', gradal: false },
+      { code: 'ET7', category: 'Blue', name: 'Gradal Alpha Blue', hex: '#63A6D9', gradal: true },
+
+      // Green (5)
+      { code: 'ET9', category: 'Green', name: 'Leaf Green', hex: '#589B47', gradal: false },
+      { code: 'ET10', category: 'Green', name: 'Gradal Leaf Green', hex: '#589B47', gradal: true },
+      { code: 'ET11', category: 'Green', name: 'Light Leaf Green', hex: '#8DBF63', gradal: false },
+      { code: 'ET12', category: 'Green', name: 'Sunny Green (G15)', hex: '#094A2A', gradal: false },
+      { code: 'ET13', category: 'Green', name: 'Gradal Sunny Green (G15)', hex: '#094A2A', gradal: true },
+
+      // Pink (7)
+      { code: 'ET14', category: 'Pink', name: 'Light Crimson (Sp1)', hex: '#F2E6EE', gradal: false },
+      { code: 'ET15', category: 'Pink', name: 'Dark Crimson (Sp2)', hex: '#E9BFA9', gradal: false },
+      { code: 'ET16', category: 'Pink', name: 'Gradal Dark Crimson (Sp2)', hex: '#E9BFA9', gradal: true },
+      { code: 'ET17', category: 'Pink', name: 'Rose Wine', hex: '#9E6774', gradal: false },
+      { code: 'ET18', category: 'Pink', name: 'Gradal Rose Wine', hex: '#9E6774', gradal: true },
+      { code: 'ET20', category: 'Pink', name: 'Pink', hex: '#E0358C', gradal: false },
+      { code: 'ET21', category: 'Pink', name: 'Gradal Pink', hex: '#E0358C', gradal: true },
+
+      // Brown (6)
+      { code: 'ET23', category: 'Brown', name: 'Caramel Brown', hex: '#B47E4D', gradal: false },
+      { code: 'ET24', category: 'Brown', name: 'Gradal Caramel Brown', hex: '#B47E4D', gradal: true },
+      { code: 'ET26', category: 'Brown', name: 'Cocoa Brown', hex: '#614127', gradal: false },
+      { code: 'ET27', category: 'Brown', name: 'Gradal Cocoa Brown (B15)', hex: '#614127', gradal: true },
+      { code: 'ET28', category: 'Brown', name: 'Dark Brown', hex: '#452C17', gradal: false },
+      { code: 'ET29', category: 'Brown', name: 'Gradal Dark Brown', hex: '#452C17', gradal: true },
+
+      // Orange (6)
+      { code: 'ET30', category: 'Orange', name: 'Shadow Orange', hex: '#EE7E22', gradal: false },
+      { code: 'ET31', category: 'Orange', name: 'Gradal Shadow Orange', hex: '#EE7E22', gradal: true },
+      { code: 'ET33', category: 'Orange', name: 'Bright Yellow', hex: '#F2EB1A', gradal: false },
+      { code: 'ET34', category: 'Orange', name: 'Gradal Bright Yellow', hex: '#F2EB1A', gradal: true },
+      { code: 'ET35', category: 'Orange', name: 'Amber', hex: '#EDA821', gradal: false },
+      { code: 'ET36', category: 'Orange', name: 'Gradal Amber', hex: '#EDA821', gradal: true },
+
+      // Grey (7)
+      { code: 'ET38', category: 'Grey', name: 'Blackish Grey (B2)', hex: '#222426', gradal: false },
+      { code: 'ET39', category: 'Grey', name: 'Gradal Blackish Grey (B2)', hex: '#222426', gradal: true },
+      { code: 'ET40', category: 'Grey', name: 'Dark Grey', hex: '#3D4043', gradal: false },
+      { code: 'ET41', category: 'Grey', name: 'Gradal Dark Grey', hex: '#3D4043', gradal: true },
+      { code: 'ET42', category: 'Grey', name: 'Sun Grey', hex: '#537184', gradal: false },
+      { code: 'ET43', category: 'Grey', name: 'Gradal Sun Grey', hex: '#537184', gradal: true },
+      { code: 'ET44', category: 'Grey', name: 'Light Sun Grey', hex: '#9EA7AE', gradal: false }
+    ];
+
+    /* Application State */
+    const state = {
+      frameStyle: 'square',
+      framePreset: FRAME_PRESETS.find((p) => p.id === 'transparent'),
+      frameTransparency: 68,
+      frameIntensity: 100, // 10% Light to 100% Deep
+      studioBg: 'dark', // 'dark' or 'light'
+      activeLensCategory: 'Green',
+      lensPreset: GKB_LENS_TINTS.find((l) => l.code === 'ET12'), // Default: ET12 Sunny Green (G15)
+      mirror: false,
+      autoSpin: false
+    };
+
+    /* Three.js Globals */
+    let scene, camera, renderer, controls;
+    let glassesGroup, frameMaterial, lensMaterial, metalMaterial;
+    let pedestalDiscMat, pedestalRingMats = [], pedestalLineMat;
+    let wireCoreMeshes = [];
+    let envMapTexture = null;
+    let tortoiseTexture = null;
+    let isSyncingFromSlider = false;
+    let isSyncingFromOrbit = false;
+    let targetCamPos = null;
+
+    /* =========================================================================
+       Procedural Textures & PMREM Studio Environment Map
+       ========================================================================= */
+    function createStudioEnvMap() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, '#5a7087');
+      grad.addColorStop(0.45, '#1e2733');
+      grad.addColorStop(0.55, '#141b24');
+      grad.addColorStop(1, '#0b0f14');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Soft studio softbox strips for crisp specular highlights
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.fillRect(50, 26, 130, 24);
+      ctx.fillStyle = 'rgba(220, 235, 250, 0.72)';
+      ctx.fillRect(300, 38, 145, 20);
+      ctx.fillStyle = 'rgba(184, 134, 75, 0.35)';
+      ctx.fillRect(190, 150, 140, 14);
+
+      const rawTex = new THREE.CanvasTexture(c);
+      rawTex.mapping = THREE.EquirectangularReflectionMapping;
+
+      if (renderer && THREE.PMREMGenerator) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envRT = pmrem.fromEquirectangular(rawTex);
+        rawTex.dispose();
+        pmrem.dispose();
+        return envRT.texture;
+      }
+      return rawTex;
+    }
+
+    function createTortoiseTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#3b1f0d';
+      ctx.fillRect(0, 0, 256, 256);
+
+      const palette = ['#8f5424', '#c27c38', '#241005', '#6e3a16', '#4d260e'];
+      for (let i = 0; i < 65; i++) {
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.ellipse(
+          (i * 47) % 256,
+          (i * 73) % 256,
+          12 + (i % 18),
+          8 + (i % 14),
+          (i * 0.7) % Math.PI,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    function updateLensTexture() {
+      if (!lensMaterial) return;
+
+      const hex = state.lensPreset.hex;
+      const isGradal = !!state.lensPreset.gradal;
+      const topOpacity = 0.78;
+      const bottomOpacity = isGradal ? 0.14 : 0.72;
+
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${topOpacity})`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, ${bottomOpacity})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      if (lensMaterial.map) {
+        lensMaterial.map.dispose();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      lensMaterial.map = tex;
+      lensMaterial.color.setHex(0xffffff);
+      lensMaterial.transparent = true;
+      lensMaterial.opacity = 1;
+      lensMaterial.metalness = state.mirror ? 0.68 : 0.08;
+      lensMaterial.roughness = state.mirror ? 0.05 : 0.12;
+      lensMaterial.envMapIntensity = state.mirror ? 2.4 : 1.15;
+      lensMaterial.clearcoat = 1.0;
+      lensMaterial.clearcoatRoughness = 0.04;
+      lensMaterial.side = THREE.DoubleSide;
+      lensMaterial.needsUpdate = true;
+
+      updateActiveLensBadge();
+      updateStatusSummary();
+    }
+
+    function updateActiveLensBadge() {
+      const badge = document.getElementById('active-lens-badge');
+      const dot = document.getElementById('active-lens-dot');
+      if (badge) {
+        badge.textContent = `${state.lensPreset.code} · ${state.lensPreset.name}`;
+      }
+      if (dot) {
+        dot.style.background = state.lensPreset.gradal
+          ? `linear-gradient(to bottom, ${state.lensPreset.hex}, #f8fafc)`
+          : state.lensPreset.hex;
+      }
+    }
+
+    // Mixes the frame base color toward white as intensity decreases (10% Light -> 100% Deep)
+    function applyFrameColorWithIntensity() {
+      if (!frameMaterial || !state.framePreset) return;
+      const t = Math.max(0.1, Math.min(1, state.frameIntensity / 100));
+
+      if (state.framePreset.useTortoise) {
+        frameMaterial.map = tortoiseTexture;
+        const tinted = new THREE.Color(0xffffff).lerp(new THREE.Color(0xfff4e6), 1 - t);
+        frameMaterial.color.copy(tinted);
+      } else {
+        frameMaterial.map = null;
+        const base = new THREE.Color(state.framePreset.color);
+        const lightened = new THREE.Color(0xffffff).lerp(base, t);
+        frameMaterial.color.copy(lightened);
+      }
+      frameMaterial.needsUpdate = true;
+    }
+
+    function applyFramePreset(preset, overrideTransparency = true) {
+      state.framePreset = preset;
+      if (overrideTransparency) {
+        state.frameTransparency = preset.defaultTransparency;
+        const slider = document.getElementById('slider-transparency');
+        if (slider) slider.value = state.frameTransparency;
+        const label = document.getElementById('transparency-value');
+        if (label) label.textContent = `${state.frameTransparency}%`;
+      }
+      const badge = document.getElementById('color-name-badge');
+      if (badge) badge.textContent = preset.name;
+
+      if (!frameMaterial) return;
+
+      frameMaterial.roughness = preset.roughness;
+      frameMaterial.metalness = preset.metalness;
+      frameMaterial.clearcoat = preset.clearcoat;
+      frameMaterial.clearcoatRoughness = preset.roughness < 0.12 ? 0.05 : 0.12;
+
+      applyFrameColorWithIntensity();
+      applyFrameTransparency(state.frameTransparency);
+    }
+
+    function applyStudioBackground(mode) {
+      state.studioBg = mode;
+      const isLight = mode === 'light';
+
+      const viewport = document.getElementById('viewport-section');
+      if (viewport) viewport.classList.toggle('stage-white', isLight);
+
+      const hud = document.getElementById('hud-container');
+      if (hud) {
+        hud.classList.toggle('text-[#8AA4BD]/80', !isLight);
+        hud.classList.toggle('text-slate-600', isLight);
+      }
+
+      if (scene) {
+        scene.background = new THREE.Color(isLight ? 0xf5f7fa : 0x0b0f14);
+      }
+      if (pedestalDiscMat) {
+        pedestalDiscMat.color.setHex(isLight ? 0xe2e8f0 : 0x161c24);
+        pedestalDiscMat.opacity = isLight ? 0.55 : 0.72;
+        pedestalDiscMat.needsUpdate = true;
+      }
+      pedestalRingMats.forEach((mat, idx) => {
+        mat.color.setHex(isLight ? (idx === 3 ? 0x64748b : 0x94a3b8) : (idx === 3 ? 0x8aa4bd : 0x5c7288));
+        mat.opacity = isLight ? (idx === 3 ? 0.5 : 0.28) : (idx === 3 ? 0.38 : 0.18);
+        mat.needsUpdate = true;
+      });
+      if (pedestalLineMat) {
+        pedestalLineMat.color.setHex(isLight ? 0x64748b : 0x8aa4bd);
+        pedestalLineMat.opacity = isLight ? 0.22 : 0.14;
+        pedestalLineMat.needsUpdate = true;
+      }
+
+      const darkBtn = document.getElementById('btn-bg-dark');
+      const lightBtn = document.getElementById('btn-bg-light');
+      if (darkBtn && lightBtn) {
+        if (isLight) {
+          lightBtn.classList.add('bg-[#8AA4BD]/25', 'text-white', 'border-[#8AA4BD]/40');
+          lightBtn.classList.remove('text-slate-400', 'border-transparent');
+          darkBtn.classList.remove('bg-[#8AA4BD]/25', 'text-white', 'border-[#8AA4BD]/40');
+          darkBtn.classList.add('text-slate-400', 'border-transparent');
+        } else {
+          darkBtn.classList.add('bg-[#8AA4BD]/25', 'text-white', 'border-[#8AA4BD]/40');
+          darkBtn.classList.remove('text-slate-400', 'border-transparent');
+          lightBtn.classList.remove('bg-[#8AA4BD]/25', 'text-white', 'border-[#8AA4BD]/40');
+          lightBtn.classList.add('text-slate-400', 'border-transparent');
+        }
+      }
+    }
+
+    function applyFrameTransparency(transparencyPct) {
+      state.frameTransparency = transparencyPct;
+      if (!frameMaterial) return;
+
+      const opacity = Math.max(0.05, 1 - transparencyPct / 100);
+      frameMaterial.opacity = opacity;
+      frameMaterial.transparent = transparencyPct > 0;
+      frameMaterial.depthWrite = transparencyPct < 35;
+      frameMaterial.needsUpdate = true;
+
+      // Reveal internal metal wire core when transparency > 30%
+      const showCore = transparencyPct > 30;
+      wireCoreMeshes.forEach((m) => {
+        m.visible = showCore;
+      });
+
+      updateStatusSummary();
+    }
+
+    /* =========================================================================
+       3D Glasses Geometry Builders (All 15 Silhouettes)
+       ========================================================================= */
+    function buildContourPoints(shapeType, sideSign, scale = 1.0) {
+      const s = sideSign;
+      const p = new THREE.Path();
+
+      switch (shapeType) {
+        case 'rectangle': {
+          const w = 1.72 * scale, h = 1.04 * scale;
+          const hw = w / 2, hh = h / 2, rT = 0.16 * scale, rB = 0.24 * scale;
+          p.moveTo(-hw + rT, hh); p.lineTo(hw - rT, hh);
+          p.quadraticCurveTo(hw, hh, hw, hh - rT); p.lineTo(hw, -hh + rB);
+          p.quadraticCurveTo(hw, -hh, hw - rB, -hh); p.lineTo(-hw + rB, -hh);
+          p.quadraticCurveTo(-hw, -hh, -hw, -hh + rB); p.lineTo(-hw, hh - rT);
+          p.quadraticCurveTo(-hw, hh, -hw + rT, hh);
+          break;
+        }
+        case 'nerdy': {
+          const w = 1.68 * scale, h = 1.24 * scale;
+          const hw = w / 2, hh = h / 2, rT = 0.14 * scale, rB = 0.30 * scale;
+          p.moveTo(-hw + rT, hh); p.lineTo(hw - rT, hh);
+          p.quadraticCurveTo(hw, hh, hw, hh - rT); p.lineTo(hw, -hh + rB);
+          p.quadraticCurveTo(hw, -hh, hw - rB, -hh); p.lineTo(-hw + rB, -hh);
+          p.quadraticCurveTo(-hw, -hh, -hw, -hh + rB); p.lineTo(-hw, hh - rT);
+          p.quadraticCurveTo(-hw, hh, -hw + rT, hh);
+          break;
+        }
+        case 'oversized': {
+          const w = 1.92 * scale, h = 1.62 * scale;
+          const hw = w / 2, hh = h / 2, rT = 0.42 * scale, rB = 0.56 * scale;
+          p.moveTo(-hw + rT, hh); p.lineTo(hw - rT, hh);
+          p.quadraticCurveTo(hw, hh, hw, hh - rT); p.lineTo(hw, -hh + rB);
+          p.quadraticCurveTo(hw, -hh, hw - rB, -hh); p.lineTo(-hw + rB, -hh);
+          p.quadraticCurveTo(-hw, -hh, -hw, -hh + rB); p.lineTo(-hw, hh - rT);
+          p.quadraticCurveTo(-hw, hh, -hw + rT, hh);
+          break;
+        }
+        case 'pillow': {
+          const w = 1.68 * scale, h = 1.28 * scale;
+          const hw = w / 2, hh = h / 2, r = 0.48 * scale;
+          p.moveTo(-hw + r, hh); p.lineTo(hw - r, hh);
+          p.quadraticCurveTo(hw, hh, hw, hh - r); p.lineTo(hw, -hh + r);
+          p.quadraticCurveTo(hw, -hh, hw - r, -hh); p.lineTo(-hw + r, -hh);
+          p.quadraticCurveTo(-hw, -hh, -hw, -hh + r); p.lineTo(-hw, hh - r);
+          p.quadraticCurveTo(-hw, hh, -hw + r, hh);
+          break;
+        }
+        case 'phantos': {
+          p.moveTo(-0.78 * scale * s, 0.58 * scale);
+          p.bezierCurveTo(-0.1 * scale * s, 0.68 * scale, 0.55 * scale * s, 0.66 * scale, 0.80 * scale * s, 0.42 * scale);
+          p.bezierCurveTo(0.88 * scale * s, -0.15 * scale, 0.62 * scale * s, -0.78 * scale, 0.02 * scale * s, -0.80 * scale);
+          p.bezierCurveTo(-0.56 * scale * s, -0.80 * scale, -0.86 * scale * s, -0.12 * scale, -0.78 * scale * s, 0.58 * scale);
+          break;
+        }
+        case 'round': {
+          p.absellipse(0, 0, 0.82 * scale, 0.80 * scale, 0, Math.PI * 2, false, 0);
+          break;
+        }
+        case 'oval': {
+          p.absellipse(0, 0, 0.86 * scale, 0.58 * scale, 0, Math.PI * 2, false, 0);
+          break;
+        }
+        case 'pilot': {
+          p.moveTo(-0.80 * scale * s, 0.50 * scale);
+          p.bezierCurveTo(-0.18 * scale * s, 0.64 * scale, 0.52 * scale * s, 0.62 * scale, 0.82 * scale * s, 0.34 * scale);
+          p.bezierCurveTo(0.92 * scale * s, -0.05 * scale, 0.62 * scale * s, -0.70 * scale, 0.06 * scale * s, -0.70 * scale);
+          p.bezierCurveTo(-0.52 * scale * s, -0.70 * scale, -0.88 * scale * s, -0.15 * scale, -0.80 * scale * s, 0.50 * scale);
+          break;
+        }
+        case 'aviator': {
+          p.moveTo(-0.82 * scale * s, 0.56 * scale);
+          p.bezierCurveTo(-0.2 * scale * s, 0.72 * scale, 0.55 * scale * s, 0.66 * scale, 0.85 * scale * s, 0.35 * scale);
+          p.bezierCurveTo(0.95 * scale * s, -0.05 * scale, 0.68 * scale * s, -0.82 * scale, 0.12 * scale * s, -0.82 * scale);
+          p.bezierCurveTo(-0.55 * scale * s, -0.82 * scale, -0.92 * scale * s, -0.18 * scale, -0.82 * scale * s, 0.56 * scale);
+          break;
+        }
+        case 'cateye': {
+          p.moveTo(-0.78 * scale * s, 0.34 * scale);
+          p.bezierCurveTo(-0.2 * scale * s, 0.56 * scale, 0.45 * scale * s, 0.62 * scale, 0.96 * scale * s, 0.78 * scale);
+          p.bezierCurveTo(0.86 * scale * s, 0.02 * scale, 0.60 * scale * s, -0.62 * scale, 0.02 * scale * s, -0.62 * scale);
+          p.bezierCurveTo(-0.58 * scale * s, -0.62 * scale, -0.84 * scale * s, -0.10 * scale, -0.78 * scale * s, 0.34 * scale);
+          break;
+        }
+        case 'butterfly': {
+          p.moveTo(-0.76 * scale * s, 0.36 * scale);
+          p.bezierCurveTo(-0.15 * scale * s, 0.64 * scale, 0.52 * scale * s, 0.78 * scale, 1.02 * scale * s, 0.90 * scale);
+          p.bezierCurveTo(0.96 * scale * s, 0.05 * scale, 0.68 * scale * s, -0.78 * scale, 0.04 * scale * s, -0.76 * scale);
+          p.bezierCurveTo(-0.60 * scale * s, -0.74 * scale, -0.86 * scale * s, -0.10 * scale, -0.76 * scale * s, 0.36 * scale);
+          break;
+        }
+        case 'geometric': {
+          const rx = 0.84 * scale, ry = 0.72 * scale;
+          const pts = [];
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4 + Math.PI / 8;
+            pts.push(new THREE.Vector2(Math.cos(a) * rx, Math.sin(a) * ry));
+          }
+          p.setFromPoints(pts);
+          p.closePath();
+          break;
+        }
+        case 'irregular': {
+          const pts = [
+            new THREE.Vector2(-0.78 * scale * s, 0.42 * scale),
+            new THREE.Vector2(-0.12 * scale * s, 0.68 * scale),
+            new THREE.Vector2(0.58 * scale * s, 0.56 * scale),
+            new THREE.Vector2(0.86 * scale * s, 0.14 * scale),
+            new THREE.Vector2(0.68 * scale * s, -0.58 * scale),
+            new THREE.Vector2(-0.08 * scale * s, -0.68 * scale),
+            new THREE.Vector2(-0.72 * scale * s, -0.34 * scale)
+          ];
+          p.setFromPoints(pts);
+          p.closePath();
+          break;
+        }
+        case 'clubmaster':
+        case 'square':
+        default: {
+          const w = 1.66 * scale, h = 1.32 * scale;
+          const hw = w / 2, hh = h / 2, rT = 0.24 * scale, rB = 0.42 * scale;
+          p.moveTo(-hw + rT, hh); p.lineTo(hw - rT, hh);
+          p.quadraticCurveTo(hw, hh, hw, hh - rT); p.lineTo(hw, -hh + rB);
+          p.quadraticCurveTo(hw, -hh, hw - rB, -hh); p.lineTo(-hw + rB, -hh);
+          p.quadraticCurveTo(-hw, -hh, -hw, -hh + rB); p.lineTo(-hw, hh - rT);
+          p.quadraticCurveTo(-hw, hh, -hw + rT, hh);
+          break;
+        }
+      }
+      return p;
+    }
+
+    function createRimShape(shapeType, sideSign) {
+      const outerScale = shapeType === 'nerdy' ? 1.24 : (shapeType === 'aviator' || shapeType === 'pilot' ? 1.09 : 1.16);
+      const outerPath = buildContourPoints(shapeType, sideSign, outerScale);
+      const s = new THREE.Shape(outerPath.getPoints(44));
+      const holePath = buildContourPoints(shapeType, sideSign, 1.0);
+      s.holes.push(holePath);
+      return s;
+    }
+
+    function buildGlasses(shapeType) {
+      if (glassesGroup) {
+        scene.remove(glassesGroup);
+      }
+      glassesGroup = new THREE.Group();
+      wireCoreMeshes = [];
+
+      const isThinMetalRim = shapeType === 'aviator' || shapeType === 'pilot';
+      const lensOffsetX = shapeType === 'round' ? 1.16 : (shapeType === 'oversized' ? 1.34 : 1.24);
+      const extrudeSettings = {
+        depth: isThinMetalRim ? 0.08 : (shapeType === 'nerdy' ? 0.19 : 0.15),
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: isThinMetalRim ? 0.025 : 0.04,
+        bevelThickness: isThinMetalRim ? 0.025 : 0.04
+      };
+
+      [-1, 1].forEach((side) => {
+        const rimShape = createRimShape(shapeType, side);
+        const rimGeo = new THREE.ExtrudeGeometry(rimShape, extrudeSettings);
+        rimGeo.center();
+        const rimMesh = new THREE.Mesh(rimGeo, shapeType === 'clubmaster' ? metalMaterial : frameMaterial);
+        if (shapeType === 'clubmaster') {
+          rimMesh.scale.set(0.98, 0.98, 0.52);
+        }
+        rimMesh.position.set(side * lensOffsetX, 0, 0);
+        rimMesh.rotation.y = side * -0.08;
+        glassesGroup.add(rimMesh);
+
+        // Clubmaster bold upper acetate browline
+        if (shapeType === 'clubmaster') {
+          const browCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * (lensOffsetX - 0.85), 0.52, 0.04),
+            new THREE.Vector3(side * lensOffsetX, 0.72, 0.07),
+            new THREE.Vector3(side * (lensOffsetX + 0.96), 0.56, 0.01)
+          ]);
+          const browMesh = new THREE.Mesh(new THREE.TubeGeometry(browCurve, 20, 0.145, 12, false), frameMaterial);
+          glassesGroup.add(browMesh);
+        }
+
+        // Lens mesh
+        const lensPath = buildContourPoints(shapeType, side, 1.0);
+        const lensShape = new THREE.Shape(lensPath.getPoints(44));
+        const lensGeo = new THREE.ShapeGeometry(lensShape);
+        lensGeo.center();
+        const lensMesh = new THREE.Mesh(lensGeo, lensMaterial);
+        lensMesh.position.set(side * lensOffsetX, 0, 0.02);
+        lensMesh.rotation.y = side * -0.08;
+        glassesGroup.add(lensMesh);
+
+        // Outer hinge lug
+        const lugX = lensOffsetX + (shapeType === 'round' ? 1.02 : (shapeType === 'oversized' ? 1.18 : 1.05));
+        const lug = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.22), frameMaterial);
+        lug.position.set(side * lugX, 0.42, -0.08);
+        glassesGroup.add(lug);
+
+        // Metallic hinge block + rivet pins
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.18), metalMaterial);
+        hinge.position.set(side * (lugX + 0.03), 0.42, -0.18);
+        glassesGroup.add(hinge);
+
+        [-0.04, 0.04].forEach((pinOffset) => {
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 10), metalMaterial);
+          pin.rotation.x = Math.PI / 2;
+          pin.position.set(side * (lugX - 0.04) + pinOffset, 0.42, 0.08);
+          glassesGroup.add(pin);
+        });
+
+        // Curved tapered temple arm
+        const templeCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * (lugX + 0.06), 0.42, -0.22),
+          new THREE.Vector3(side * (lugX + 0.13), 0.40, -1.35),
+          new THREE.Vector3(side * (lugX + 0.09), 0.34, -2.55),
+          new THREE.Vector3(side * (lugX - 0.01), 0.02, -3.15),
+          new THREE.Vector3(side * (lugX - 0.07), -0.32, -3.45)
+        ]);
+        const templeMesh = new THREE.Mesh(new THREE.TubeGeometry(templeCurve, 32, 0.075, 10, false), frameMaterial);
+        glassesGroup.add(templeMesh);
+
+        // Internal metal wire core visible when transparency > 30%
+        const coreMesh = new THREE.Mesh(new THREE.TubeGeometry(templeCurve, 24, 0.022, 8, false), metalMaterial);
+        coreMesh.visible = state.frameTransparency > 30;
+        wireCoreMeshes.push(coreMesh);
+        glassesGroup.add(coreMesh);
+      });
+
+      // Center Nose Bridge
+      const bridgeCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.34, 0.32, 0.02),
+        new THREE.Vector3(0, 0.46, 0.08),
+        new THREE.Vector3(0.34, 0.32, 0.02)
+      ]);
+      const bridgeMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(bridgeCurve, 16, isThinMetalRim ? 0.04 : 0.085, 12, false),
+        shapeType === 'clubmaster' ? metalMaterial : frameMaterial
+      );
+      glassesGroup.add(bridgeMesh);
+
+      // Aviator / Pilot double brow bar
+      if (isThinMetalRim) {
+        const browBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.48, 12), metalMaterial);
+        browBar.rotation.z = Math.PI / 2;
+        browBar.position.set(0, 0.66, 0.04);
+        glassesGroup.add(browBar);
+      }
+
+      glassesGroup.position.set(0, 0.15, 1.0);
+      scene.add(glassesGroup);
+    }
+
+    function buildPedestal() {
+      const group = new THREE.Group();
+      group.position.y = -1.05;
+
+      pedestalDiscMat = new THREE.MeshStandardMaterial({
+        color: 0x161c24,
+        roughness: 0.78,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 0.72
+      });
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.8, 3.9, 0.06, 64),
+        pedestalDiscMat
+      );
+      group.add(disc);
+
+      pedestalRingMats = [];
+      [1.2, 2.1, 3.0, 3.82].forEach((radius, idx) => {
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: idx === 3 ? 0x8aa4bd : 0x5c7288,
+          transparent: true,
+          opacity: idx === 3 ? 0.38 : 0.18,
+          side: THREE.DoubleSide
+        });
+        pedestalRingMats.push(ringMat);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(radius - 0.012, radius + 0.012, 96),
+          ringMat
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.035;
+        group.add(ring);
+      });
+
+      pedestalLineMat = new THREE.LineBasicMaterial({ color: 0x8aa4bd, transparent: true, opacity: 0.14 });
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 6;
+        const pts = [
+          new THREE.Vector3(Math.cos(angle) * -3.8, 0.036, Math.sin(angle) * -3.8),
+          new THREE.Vector3(Math.cos(angle) * 3.8, 0.036, Math.sin(angle) * 3.8)
+        ];
+        group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), pedestalLineMat));
+      }
+
+      scene.add(group);
+    }
+
+    /* =========================================================================
+       Camera View Presets & Slider Sync
+       ========================================================================= */
+    function setCameraAngles(yawDeg, pitchDeg, distance = 7.4) {
+      const yaw = THREE.MathUtils.degToRad(yawDeg);
+      const pitch = THREE.MathUtils.degToRad(pitchDeg);
+      targetCamPos = new THREE.Vector3(
+        distance * Math.cos(pitch) * Math.sin(yaw),
+        distance * Math.sin(pitch),
+        distance * Math.cos(pitch) * Math.cos(yaw)
+      );
+    }
+
+    function updateAngleUI(yawDeg, pitchDeg) {
+      const y = Math.round(yawDeg);
+      const p = Math.round(pitchDeg);
+      document.getElementById('yaw-value').textContent = `${y}°`;
+      document.getElementById('pitch-value').textContent = `${p}°`;
+      document.getElementById('hud-angle').textContent = `ANGLE: ${y}°`;
+      document.getElementById('angle-readout-side').textContent = `${y}° / ${p}°`;
+
+      if (!isSyncingFromSlider) {
+        isSyncingFromOrbit = true;
+        document.getElementById('slider-yaw').value = Math.max(-180, Math.min(180, y));
+        document.getElementById('slider-pitch').value = Math.max(-45, Math.min(65, p));
+        isSyncingFromOrbit = false;
+      }
+    }
+
+    function syncReadoutsFromCamera() {
+      const offset = camera.position.clone().sub(controls.target);
+      const spherical = new THREE.Spherical().setFromVector3(offset);
+      updateAngleUI(THREE.MathUtils.radToDeg(spherical.theta), 90 - THREE.MathUtils.radToDeg(spherical.phi));
+    }
+
+    function updateStatusSummary() {
+      const el = document.getElementById('status-summary');
+      if (el) {
+        el.textContent = `${state.framePreset.name} (${state.frameTransparency}%) • ${state.lensPreset.code} · ${state.lensPreset.name}`;
+      }
+    }
+
+    /* =========================================================================
+       UI Rendering
+       ========================================================================= */
+    function renderUILists() {
+      // 15 Frame Silhouettes
+      const styleGroup = document.getElementById('frame-style-group');
+      styleGroup.innerHTML = '';
+      FRAME_SHAPES.forEach((shape) => {
+        const isActive = shape.id === state.frameStyle;
+        const btn = document.createElement('button');
+        btn.className = `flex flex-col items-center justify-center gap-1 px-1.5 py-2 rounded-lg text-[10px] font-medium border transition cursor-pointer ${
+          isActive
+            ? 'bg-[#B8864B]/20 border-[#B8864B] text-white'
+            : 'bg-[#11161C]/55 border-[rgba(138,164,189,0.16)] text-slate-300 hover:border-[#8AA4BD]/50'
+        }`;
+        btn.innerHTML = `${shape.svg}<span class="truncate w-full text-center">${shape.name}</span>`;
+        btn.addEventListener('click', () => {
+          state.frameStyle = shape.id;
+          document.getElementById('frame-badge').textContent = shape.name;
+          buildGlasses(shape.id);
+          renderUILists();
+        });
+        styleGroup.appendChild(btn);
+      });
+
+      // 20 Frame Colors
+      const frameList = document.getElementById('frame-preset-list');
+      frameList.innerHTML = '';
+      FRAME_PRESETS.forEach((preset) => {
+        const isActive = preset.id === state.framePreset.id;
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border text-left transition cursor-pointer ${
+          isActive
+            ? 'bg-[#8AA4BD]/20 border-[#8AA4BD] text-white'
+            : 'bg-[#11161C]/50 border-[rgba(138,164,189,0.14)] text-slate-300 hover:border-[#8AA4BD]/45'
+        }`;
+        btn.innerHTML = `
+          <span class="w-4 h-4 rounded-full shrink-0 border border-white/25 shadow-inner" style="background: ${preset.swatchStyle}"></span>
+          <span class="text-[11px] font-medium truncate">${preset.name}</span>
+        `;
+        btn.addEventListener('click', () => {
+          applyFramePreset(preset, true);
+          renderUILists();
+        });
+        frameList.appendChild(btn);
+      });
+
+      // GKB Lens Category Tabs
+      const tabsEl = document.getElementById('lens-category-tabs');
+      tabsEl.innerHTML = '';
+      LENS_CATEGORIES.forEach((cat) => {
+        const isActive = cat === state.activeLensCategory;
+        const btn = document.createElement('button');
+        btn.className = `whitespace-nowrap px-2.5 py-1 rounded-md text-[10px] font-semibold tracking-wide transition cursor-pointer border ${
+          isActive
+            ? 'bg-[#B8864B]/25 border-[#B8864B] text-[#F5D7A8]'
+            : 'bg-[#11161C]/50 border-[rgba(138,164,189,0.16)] text-slate-400 hover:text-slate-200'
+        }`;
+        btn.textContent = cat;
+        btn.addEventListener('click', () => {
+          state.activeLensCategory = cat;
+          renderUILists();
+        });
+        tabsEl.appendChild(btn);
+      });
+
+      // Filtered GKB Lens Swatches (All 38: Solid + Gradal)
+      const lensList = document.getElementById('lens-swatch-list');
+      lensList.innerHTML = '';
+      const filtered = GKB_LENS_TINTS.filter((l) => l.category === state.activeLensCategory);
+      filtered.forEach((preset) => {
+        const isActive = preset.code === state.lensPreset.code;
+        const swatchBg = preset.gradal
+          ? `linear-gradient(to bottom, ${preset.hex} 0%, ${preset.hex} 40%, rgba(255,255,255,0.85) 100%)`
+          : preset.hex;
+
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+          isActive
+            ? 'bg-[#B8864B]/20 border-[#B8864B] text-white'
+            : 'bg-[#11161C]/50 border-[rgba(138,164,189,0.14)] text-slate-300 hover:border-[#B8864B]/50'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-full shrink-0 border border-white/30 shadow-md" style="background: ${swatchBg}"></span>
+            <div class="flex flex-col leading-tight min-w-0">
+              <span class="text-xs font-medium truncate">${preset.name}</span>
+              <span class="text-[10px] font-mono text-[#8AA4BD]">${preset.code} &bull; ${preset.gradal ? 'Gradal' : 'Solid'}</span>
+            </div>
+          </div>
+          ${isActive ? '<span class="text-[#B8864B] text-xs font-bold pr-1">&#10003;</span>' : ''}
+        `;
+        btn.addEventListener('click', () => {
+          state.lensPreset = preset;
+          updateLensTexture();
+          renderUILists();
+        });
+        lensList.appendChild(btn);
+      });
+    }
+
+    function bindEvents() {
+      // Frame Transparency Slider
+      document.getElementById('slider-transparency').addEventListener('input', (e) => {
+        const pct = parseInt(e.target.value, 10);
+        document.getElementById('transparency-value').textContent = `${pct}%`;
+        applyFrameTransparency(pct);
+      });
+
+      // Frame Color Intensity Slider
+      document.getElementById('slider-frame-intensity').addEventListener('input', (e) => {
+        state.frameIntensity = parseInt(e.target.value, 10);
+        document.getElementById('frame-intensity-value').textContent = `${state.frameIntensity}%`;
+        applyFrameColorWithIntensity();
+      });
+
+      // Background Switcher Buttons
+      document.getElementById('btn-bg-dark').addEventListener('click', () => applyStudioBackground('dark'));
+      document.getElementById('btn-bg-light').addEventListener('click', () => applyStudioBackground('light'));
+
+      // Quick Camera Views
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.autoSpin = false;
+          controls.autoRotate = false;
+          updateSpinButtonUI();
+
+          document.querySelectorAll('.view-btn').forEach((b) => {
+            b.classList.remove('bg-[#8AA4BD]/20', 'text-white', 'border', 'border-[#8AA4BD]/40');
+            b.classList.add('text-slate-300');
+          });
+          btn.classList.add('bg-[#8AA4BD]/20', 'text-white', 'border', 'border-[#8AA4BD]/40');
+          btn.classList.remove('text-slate-300');
+
+          const v = btn.dataset.view;
+          if (v === 'front') setCameraAngles(0, 2, 7.2);
+          else if (v === 'threequarter') setCameraAngles(32, 14, 7.4);
+          else if (v === 'side') setCameraAngles(90, 6, 7.6);
+          else if (v === 'top') setCameraAngles(0, 78, 7.8);
+        });
+      });
+
+      // Auto-Spin Toggle
+      document.getElementById('btn-autospin').addEventListener('click', () => {
+        state.autoSpin = !state.autoSpin;
+        controls.autoRotate = state.autoSpin;
+        targetCamPos = null;
+        updateSpinButtonUI();
+      });
+
+      // Reset View Button
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        state.autoSpin = false;
+        controls.autoRotate = false;
+        updateSpinButtonUI();
+        controls.target.set(0, 0, -0.35);
+        setCameraAngles(32, 14, 7.4);
+      });
+
+      // Rotation Sliders
+      const onSliderRotate = () => {
+        if (isSyncingFromOrbit) return;
+        isSyncingFromSlider = true;
+        targetCamPos = null;
+        state.autoSpin = false;
+        controls.autoRotate = false;
+        updateSpinButtonUI();
+
+        const yaw = parseFloat(document.getElementById('slider-yaw').value);
+        const pitch = parseFloat(document.getElementById('slider-pitch').value);
+        const dist = camera.position.distanceTo(controls.target);
+
+        const yawRad = THREE.MathUtils.degToRad(yaw);
+        const pitchRad = THREE.MathUtils.degToRad(pitch);
+        camera.position.set(
+          controls.target.x + dist * Math.cos(pitchRad) * Math.sin(yawRad),
+          controls.target.y + dist * Math.sin(pitchRad),
+          controls.target.z + dist * Math.cos(pitchRad) * Math.cos(yawRad)
+        );
+        camera.lookAt(controls.target);
+        updateAngleUI(yaw, pitch);
+        isSyncingFromSlider = false;
+      };
+      document.getElementById('slider-yaw').addEventListener('input', onSliderRotate);
+      document.getElementById('slider-pitch').addEventListener('input', onSliderRotate);
+
+      // Polarized / Mirror Sheen Toggle
+      document.getElementById('toggle-mirror').addEventListener('click', (e) => {
+        state.mirror = !state.mirror;
+        const btn = e.currentTarget;
+        btn.classList.toggle('active', state.mirror);
+        btn.setAttribute('aria-pressed', String(state.mirror));
+        updateLensTexture();
+      });
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function updateSpinButtonUI() {
+      const btn = document.getElementById('btn-autospin');
+      const dot = document.getElementById('spin-dot');
+      if (state.autoSpin) {
+        btn.classList.add('text-[#B8864B]', 'bg-[#B8864B]/15');
+        dot.classList.remove('bg-slate-500');
+        dot.classList.add('bg-[#B8864B]', 'animate-pulse');
+      } else {
+        btn.classList.remove('text-[#B8864B]', 'bg-[#B8864B]/15');
+        dot.classList.add('bg-slate-500');
+        dot.classList.remove('bg-[#B8864B]', 'animate-pulse');
+      }
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-container');
+      if (!container || !renderer || !camera) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    /* =========================================================================
+       Three.js Initialization & Render Loop
+       ========================================================================= */
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+
+      try {
+        if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') {
+          throw new Error('Three.js or OrbitControls failed to load from CDN.');
+        }
+
+        scene = new THREE.Scene();
+
+        camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+        camera.position.set(3.8, 1.8, 6.1);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(width, height);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+      } catch (err) {
+        container.innerHTML = `
+          <div class="w-full h-full flex items-center justify-center p-6 text-center">
+            <div class="studio-panel rounded-xl p-6 max-w-md border border-red-500/30">
+              <h3 class="text-sm font-semibold text-red-400 mb-2">3D Viewport Unavailable</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">${err.message || 'WebGL could not be initialized.'}</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.enablePan = false;
+      controls.minDistance = 4.2;
+      controls.maxDistance = 12;
+      controls.target.set(0, 0, -0.35);
+      controls.autoRotateSpeed = 2.0;
+
+      controls.addEventListener('start', () => { targetCamPos = null; });
+      controls.addEventListener('change', () => {
+        if (!isSyncingFromSlider) syncReadoutsFromCamera();
+      });
+
+      // Procedural PMREM Studio Environment Map & Tortoise Texture
+      envMapTexture = createStudioEnvMap();
+      tortoiseTexture = createTortoiseTexture();
+
+      // Materials
+      frameMaterial = new THREE.MeshPhysicalMaterial({
+        envMap: envMapTexture,
+        envMapIntensity: 1.4,
+        side: THREE.DoubleSide
+      });
+      lensMaterial = new THREE.MeshPhysicalMaterial({
+        envMap: envMapTexture,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05
+      });
+      metalMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd0d7de,
+        metalness: 0.92,
+        roughness: 0.22,
+        envMap: envMapTexture
+      });
+
+      // Studio Lighting
+      scene.add(new THREE.AmbientLight(0xdce7f2, 0.55));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+      keyLight.position.set(5, 8, 6);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x8aa4bd, 1.1);
+      rimLight.position.set(-6, 5, -6);
+      scene.add(rimLight);
+
+      const warmFill = new THREE.DirectionalLight(0xd4a36a, 0.65);
+      warmFill.position.set(6, -1, 3);
+      scene.add(warmFill);
+
+      // Build Scene
+      buildPedestal();
+      applyStudioBackground(state.studioBg);
+      buildGlasses(state.frameStyle);
+      applyFramePreset(state.framePreset, true);
+      updateLensTexture();
+
+      renderUILists();
+      bindEvents();
+      setCameraAngles(32, 14, 7.4);
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (targetCamPos) {
+        camera.position.lerp(targetCamPos, 0.09);
+        if (camera.position.distanceTo(targetCamPos) < 0.02) {
+          camera.position.copy(targetCamPos);
+          targetCamPos = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initScene();
+    };
+  </script>
+</body>
+</html>
